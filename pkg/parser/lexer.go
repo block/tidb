@@ -587,6 +587,9 @@ func startWithSlash(s *Scanner) (tok int, pos Pos, lit string) {
 		// in '/*!', which we always recognize regardless of version.
 		s.scanVersionDigits(5, 5)
 		s.inBangComment = true
+		if s.keepComments {
+			return executableCommentToken, pos, s.r.data(&pos)
+		}
 		return s.scan()
 
 	case 'T': // '/*T' maybe TiDB-specific comments
@@ -599,6 +602,9 @@ func startWithSlash(s *Scanner) (tok int, pos Pos, lit string) {
 		features := s.scanFeatureIDs()
 		if tidbfeature.CanParseFeature(features...) {
 			s.inBangComment = true
+			if s.keepComments {
+				return executableCommentToken, pos, s.r.data(&pos)
+			}
 			return s.scan()
 		}
 	case 'M': // '/*M' maybe MariaDB-specific comments
@@ -669,6 +675,9 @@ func startWithStar(s *Scanner) (tok int, pos Pos, lit string) {
 	if s.inBangComment && s.r.peek() == '/' {
 		s.inBangComment = false
 		s.r.inc()
+		if s.keepComments {
+			return executableCommentToken, pos, s.r.data(&pos)
+		}
 		return s.scan()
 	}
 	// otherwise it is just a normal star.

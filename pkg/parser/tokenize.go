@@ -19,8 +19,11 @@ import (
 	"github.com/pingcap/tidb/pkg/parser/mysql"
 )
 
-// commentToken is the token of a comment. The scanner returns it only while tokenizing, never to the parser.
-const commentToken = -1
+// Tokens that the scanner returns only while tokenizing, never to the parser.
+const (
+	commentToken           = -1
+	executableCommentToken = -2
+)
 
 // TokenKind classifies a token for readers that do not parse.
 type TokenKind uint8
@@ -36,6 +39,8 @@ const (
 	TokenComment
 	// TokenHint is an optimizer hint comment in a place where MySQL reads hints.
 	TokenHint
+	// TokenExecutableCommentDelimiter is the /*! that opens, or the */ that closes, a comment MySQL reads as code.
+	TokenExecutableCommentDelimiter
 )
 
 // Token is one token of SQL text, as the parser reads it.
@@ -48,8 +53,8 @@ type Token struct {
 	Text string
 }
 
-// Tokenize splits sql into tokens as the parser reads it under mode, with comments. Versioned comments
-// (/*! ... */) are read as code, as the parser reads them. It stops at the first error.
+// Tokenize splits sql into tokens as the parser reads it under mode, with comments. The text of an executable
+// comment (/*! ... */) is read as code, between its delimiters. It stops at the first error.
 func Tokenize(sql string, mode mysql.SQLMode) ([]Token, error) {
 	scanner := NewScanner(sql)
 	scanner.SetSQLMode(mode)
@@ -75,6 +80,8 @@ func kindOf(tok int, text string) TokenKind {
 	switch tok {
 	case commentToken:
 		return TokenComment
+	case executableCommentToken:
+		return TokenExecutableCommentDelimiter
 	case hintComment:
 		return TokenHint
 	case stringLit, intLit, decLit, floatLit, hexLit, bitLit:
