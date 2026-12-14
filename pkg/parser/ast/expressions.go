@@ -811,6 +811,8 @@ func (n *PatternInExpr) Restore(ctx *format.RestoreCtx) error {
 		if err := n.Sel.Restore(ctx); err != nil {
 			return errors.Annotate(err, "An error occurred while restore PatternInExpr.Sel")
 		}
+	} else if foldsValues(ctx, n.List) {
+		ctx.WritePlain("(...)")
 	} else {
 		ctx.WritePlain("(")
 		for i, expr := range n.List {
@@ -1447,6 +1449,10 @@ type UnaryOperationExpr struct {
 
 // Restore implements Node interface.
 func (n *UnaryOperationExpr) Restore(ctx *format.RestoreCtx) error {
+	if isMaskedValue(ctx, n) {
+		ctx.WritePlain("?")
+		return nil
+	}
 	if err := n.Op.Restore(ctx); err != nil {
 		return errors.Trace(err)
 	}

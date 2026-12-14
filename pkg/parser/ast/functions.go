@@ -1097,6 +1097,11 @@ type AggregateFuncExpr struct {
 
 // Restore implements Node interface.
 func (n *AggregateFuncExpr) Restore(ctx *format.RestoreCtx) error {
+	if isCountStar(ctx, n) {
+		ctx.WriteKeyWord(n.F)
+		ctx.WritePlain("(*)")
+		return nil
+	}
 	ctx.WriteKeyWord(n.F)
 	ctx.WritePlain("(")
 	if n.Distinct {

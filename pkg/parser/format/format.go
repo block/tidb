@@ -247,6 +247,13 @@ const (
 	// intended for canonicalization paths such as binding normalization; default
 	// SQL restore keeps user-written parentheses for stable round-tripping.
 	RestoreSkipRedundantParentheses
+
+	// RestoreValuesAsMarkers prints each literal value, signed or not, as "?".
+	RestoreValuesAsMarkers
+	// RestoreFoldValueLists prints an IN list or VALUES rows that hold only values as "(...)". It needs RestoreValuesAsMarkers.
+	RestoreFoldValueLists
+	// RestoreWithoutHints leaves out optimizer hints.
+	RestoreWithoutHints
 )
 
 const (
@@ -528,4 +535,19 @@ func (c *CTERestorer) RestoreCTEFunc() func() {
 			c.CTENames = c.CTENames[:l]
 		}
 	}
+}
+
+// HasValuesAsMarkersFlag returns a boolean indicating whether `rf` has `RestoreValuesAsMarkers` flag.
+func (rf RestoreFlags) HasValuesAsMarkersFlag() bool {
+	return rf.has(RestoreValuesAsMarkers)
+}
+
+// HasFoldValueListsFlag returns a boolean indicating whether `rf` has `RestoreFoldValueLists` flag.
+func (rf RestoreFlags) HasFoldValueListsFlag() bool {
+	return rf.has(RestoreFoldValueLists)
+}
+
+// HasWithoutHintsFlag returns a boolean indicating whether `rf` has `RestoreWithoutHints` flag.
+func (rf RestoreFlags) HasWithoutHintsFlag() bool {
+	return rf.has(RestoreWithoutHints)
 }

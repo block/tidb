@@ -1378,7 +1378,7 @@ func (n *SelectStmt) Restore(ctx *format.RestoreCtx) error {
 			ctx.WriteKeyWord("SQL_CALC_FOUND_ROWS ")
 		}
 
-		if len(n.TableHints) != 0 {
+		if len(n.TableHints) != 0 && !ctx.Flags.HasWithoutHintsFlag() {
 			ctx.WritePlain("/*+ ")
 			for i, tableHint := range n.TableHints {
 				if i != 0 {
@@ -2435,7 +2435,7 @@ func (n *InsertStmt) Restore(ctx *format.RestoreCtx) error {
 		ctx.WriteKeyWord("INSERT ")
 	}
 
-	if len(n.TableHints) != 0 {
+	if len(n.TableHints) != 0 && !ctx.Flags.HasWithoutHintsFlag() {
 		ctx.WritePlain("/*+ ")
 		for i, tableHint := range n.TableHints {
 			if i != 0 {
@@ -2511,6 +2511,9 @@ func (n *InsertStmt) Restore(ctx *format.RestoreCtx) error {
 		}
 		if n.Lists != nil {
 			ctx.WriteKeyWord(" VALUES ")
+			if foldsRows(ctx, n.Lists) {
+				ctx.WritePlain("(...)")
+			} else {
 			for i, row := range n.Lists {
 				if i != 0 {
 					ctx.WritePlain(",")
@@ -2525,6 +2528,7 @@ func (n *InsertStmt) Restore(ctx *format.RestoreCtx) error {
 					}
 				}
 				ctx.WritePlain(")")
+			}
 			}
 		}
 	}
@@ -2701,7 +2705,7 @@ func (n *DeleteStmt) Restore(ctx *format.RestoreCtx) error {
 
 	ctx.WriteKeyWord("DELETE ")
 
-	if len(n.TableHints) != 0 {
+	if len(n.TableHints) != 0 && !ctx.Flags.HasWithoutHintsFlag() {
 		ctx.WritePlain("/*+ ")
 		for i, tableHint := range n.TableHints {
 			if i != 0 {
@@ -2968,7 +2972,7 @@ func (n *UpdateStmt) Restore(ctx *format.RestoreCtx) error {
 
 	ctx.WriteKeyWord("UPDATE ")
 
-	if len(n.TableHints) != 0 {
+	if len(n.TableHints) != 0 && !ctx.Flags.HasWithoutHintsFlag() {
 		ctx.WritePlain("/*+ ")
 		for i, tableHint := range n.TableHints {
 			if i != 0 {

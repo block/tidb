@@ -90,6 +90,8 @@ type Scanner struct {
 	keepHint bool
 
 	parenDepth int
+	// keepComments, if true, makes the scanner return comments as commentToken instead of skipping them.
+	keepComments bool
 }
 
 // Errors returns the errors and warns during a scan.
@@ -523,9 +525,13 @@ func startWithBb(s *Scanner) (tok int, pos Pos, lit string) {
 }
 
 func startWithSharp(s *Scanner) (tok int, pos Pos, lit string) {
+	pos = s.r.pos()
 	s.r.incAsLongAs(func(ch byte) bool {
 		return ch != '\n'
 	})
+	if s.keepComments {
+		return commentToken, pos, s.r.data(&pos)
+	}
 	return s.scan()
 }
 
@@ -537,6 +543,9 @@ func startWithDash(s *Scanner) (tok int, pos Pos, lit string) {
 			s.r.incAsLongAs(func(ch byte) bool {
 				return ch != '\n'
 			})
+			if s.keepComments {
+				return commentToken, pos, s.r.data(&pos)
+			}
 			return s.scan()
 		}
 	}
@@ -627,6 +636,9 @@ func startWithSlash(s *Scanner) (tok int, pos Pos, lit string) {
 				if isOptimizerHint {
 					s.lastHintPos = pos
 					return hintComment, pos, s.r.data(&pos)
+				}
+				if s.keepComments {
+					return commentToken, pos, s.r.data(&pos)
 				}
 				return s.scan()
 			case '*':

@@ -58,6 +58,10 @@ type ValueExpr struct {
 
 // Restore implements Node interface.
 func (n *ValueExpr) Restore(ctx *format.RestoreCtx) error {
+	if ctx.Flags.HasValuesAsMarkersFlag() {
+		ctx.WritePlain("?")
+		return nil
+	}
 	switch n.Kind() {
 	case KindNull:
 		ctx.WriteKeyWord("NULL")
