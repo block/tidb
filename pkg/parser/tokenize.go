@@ -61,7 +61,7 @@ func Tokenize(sql string, mode mysql.SQLMode) ([]Token, error) {
 			break
 		}
 		end := scanner.r.pos().Offset
-		tokens = append(tokens, Token{Kind: kindOf(tok, sql[symbol.offset:end]), Offset: symbol.offset, End: end, Text: textOf(symbol, sql[symbol.offset:end])})
+		tokens = append(tokens, Token{Kind: kindOf(tok, sql[symbol.offset:end]), Offset: symbol.offset, End: end, Text: textOf(tok, symbol, sql[symbol.offset:end])})
 	}
 	if _, errs := scanner.Errors(); len(errs) > 0 {
 		return tokens, errs[0]
@@ -87,9 +87,12 @@ func kindOf(tok int, text string) TokenKind {
 }
 
 // textOf returns what the scanner read a token as, or its text for a token that the scanner reads nothing for.
-func textOf(symbol yySymType, text string) string {
-	if symbol.ident == "" {
+func textOf(tok int, symbol yySymType, text string) string {
+	switch {
+	case symbol.ident == "":
 		return text
+	case tok == singleAtIdentifier:
+		return "@" + symbol.ident
 	}
 	return symbol.ident
 }

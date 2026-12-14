@@ -654,6 +654,9 @@ func startWithSlash(s *Scanner) (tok int, pos Pos, lit string) {
 		}
 		// unclosed comment or other errors.
 		s.errs = append(s.errs, ParseErrorWith(s.r.data(&pos), s.r.p.Line))
+		if s.keepComments {
+			return commentToken, pos, s.r.data(&pos)
+		}
 		return
 	}
 }
@@ -829,7 +832,8 @@ func (s *Scanner) scanString() (tok int, pos Pos, lit string) {
 			}
 			s.r.inc()
 			s.buf.WriteByte(ch0)
-		} else if ch0 == '\\' && !s.sqlMode.HasNoBackslashEscapesMode() {
+		} else if ch0 == '\\' && !s.sqlMode.HasNoBackslashEscapesMode() && !(ending == '"' && s.sqlMode.HasANSIQuotesMode()) {
+			// Under ANSI_QUOTES, "..." is a quoted name, in which a backslash escapes nothing.
 			if s.r.eof() {
 				break
 			}
