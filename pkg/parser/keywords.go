@@ -525,6 +525,8 @@ var Keywords = []KeywordsType{
 	{"PATH_HIERARCHY", false, "unreserved"},
 	{"PAUSE", false, "unreserved"},
 	{"PERCENT", false, "unreserved"},
+	{"PERSIST", false, "unreserved"},
+	{"PERSIST_ONLY", false, "unreserved"},
 	{"PER_DB", false, "unreserved"},
 	{"PER_TABLE", false, "unreserved"},
 	{"PLACE", false, "unreserved"},

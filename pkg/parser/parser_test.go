@@ -155,7 +155,7 @@ func TestSimple(t *testing.T) {
 		"following", "preceding", "unbounded", "respect", "nulls", "current", "last", "against", "expansion",
 		"chain", "error", "general", "nvarchar", "pack_keys", "p", "shard_row_id_bits", "pre_split_regions",
 		"constraints", "role", "replicas", "policy", "s3", "strict", "running", "stop", "preserve", "placement", "attributes", "attribute", "resource",
-		"burstable", "calibrate", "masking", "rollup", "work",
+		"burstable", "calibrate", "masking", "rollup", "work", "persist", "persist_only",
 	}
 	for _, kw := range unreservedKws {
 		src := fmt.Sprintf("SELECT %s FROM tbl;", kw)
@@ -1749,6 +1749,10 @@ func TestDBAStmt(t *testing.T) {
 		{"SET LOCAL autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
 		{"SET @@local.autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
 		{"SET @@autocommit = 1", true, "SET @@`autocommit`=1"},
+		{"SET PERSIST max_connections = 10", true, "SET @@PERSIST.`max_connections`=10"},
+		{"set persist_only max_connections = 10, @@persist.wait_timeout = 1", true, "SET @@PERSIST_ONLY.`max_connections`=10, @@PERSIST.`wait_timeout`=1"},
+		{"SET @@PERSIST_ONLY.max_connections = 10", true, "SET @@PERSIST_ONLY.`max_connections`=10"},
+		{"SET persist = 1", true, "SET @@SESSION.`persist`=1"},
 		{"SET autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
 		// global system variables
 		{"SET GLOBAL autocommit = 1", true, "SET @@GLOBAL.`autocommit`=1"},

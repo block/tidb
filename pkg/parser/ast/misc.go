@@ -1307,6 +1307,10 @@ type VariableAssignment struct {
 	IsInstance bool
 	IsGlobal   bool
 	IsSystem   bool
+	// IsPersist and IsPersistOnly are the PERSIST and PERSIST_ONLY scopes, which save a global value for
+	// restarts. PERSIST also sets the global value, and PERSIST_ONLY does not.
+	IsPersist     bool
+	IsPersistOnly bool
 	// DefaultScope is whether no scope was written, as in @@name or SET TRANSACTION. MySQL applies
 	// a transaction characteristic assigned so to the next transaction only.
 	DefaultScope bool
@@ -1326,6 +1330,10 @@ func (n *VariableAssignment) Restore(ctx *format.RestoreCtx) error {
 		ctx.WritePlain("@@")
 		if n.IsGlobal {
 			ctx.WriteKeyWord("GLOBAL.")
+		} else if n.IsPersist {
+			ctx.WriteKeyWord("PERSIST.")
+		} else if n.IsPersistOnly {
+			ctx.WriteKeyWord("PERSIST_ONLY.")
 		} else if n.IsInstance {
 			ctx.WriteKeyWord("INSTANCE.")
 		} else if !n.DefaultScope {

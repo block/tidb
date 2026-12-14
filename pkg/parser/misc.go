@@ -660,6 +660,8 @@ var tokenMap = map[string]int{
 	"PASSWORD":                       password,
 	"PAUSE":                          pause,
 	"PERCENT":                        percent,
+	"PERSIST":                        persist,
+	"PERSIST_ONLY":                   persistOnly,
 	"PER_DB":                         per_db,
 	"PER_TABLE":                      per_table,
 	"PESSIMISTIC":                    pessimistic,

@@ -649,6 +649,8 @@ func mergeFullTextParserParams(dst, src *ast.FullTextParserSpec) string {
 	pathHierarchy              "PATH_HIERARCHY"
 	pause                      "PAUSE"
 	percent                    "PERCENT"
+	persist                    "PERSIST"
+	persistOnly                "PERSIST_ONLY"
 	per_db                     "PER_DB"
 	per_table                  "PER_TABLE"
 	place                      "PLACE"
@@ -8562,6 +8564,8 @@ UnReservedKeyword:
 |	"MAX_IDXNUM"
 |	"PER_TABLE"
 |	"PER_DB"
+|	"PERSIST"
+|	"PERSIST_ONLY"
 |	"NEXT"
 |	"NEXTVAL"
 |	"LASTVAL"
@@ -12767,12 +12771,25 @@ VariableAssignment:
 	{
 		$$ = &ast.VariableAssignment{Name: $2, Value: $4, IsSystem: true}
 	}
+|	"PERSIST" VariableName EqOrAssignmentEq SetExpr
+	{
+		$$ = &ast.VariableAssignment{Name: $2, Value: $4, IsPersist: true, IsSystem: true}
+	}
+|	"PERSIST_ONLY" VariableName EqOrAssignmentEq SetExpr
+	{
+		$$ = &ast.VariableAssignment{Name: $2, Value: $4, IsPersistOnly: true, IsSystem: true}
+	}
 |	doubleAtIdentifier EqOrAssignmentEq SetExpr
 	{
 		v := strings.ToLower($1)
-		var isGlobal bool
-		var isInstance bool
-		if strings.HasPrefix(v, "@@global.") {
+		var isGlobal, isInstance, isPersist, isPersistOnly bool
+		if strings.HasPrefix(v, "@@persist.") {
+			isPersist = true
+			v = strings.TrimPrefix(v, "@@persist.")
+		} else if strings.HasPrefix(v, "@@persist_only.") {
+			isPersistOnly = true
+			v = strings.TrimPrefix(v, "@@persist_only.")
+		} else if strings.HasPrefix(v, "@@global.") {
 			isGlobal = true
 			v = strings.TrimPrefix(v, "@@global.")
 		} else if strings.HasPrefix(v, "@@instance.") {
@@ -12788,7 +12805,16 @@ VariableAssignment:
 			v = strings.TrimPrefix(v, "@@")
 			defaultScope = true
 		}
-		$$ = &ast.VariableAssignment{Name: v, Value: $3, IsGlobal: isGlobal, IsInstance: isInstance, IsSystem: true, DefaultScope: defaultScope}
+		$$ = &ast.VariableAssignment{
+			Name:          v,
+			Value:         $3,
+			IsGlobal:      isGlobal,
+			IsInstance:    isInstance,
+			IsPersist:     isPersist,
+			IsPersistOnly: isPersistOnly,
+			IsSystem:      true,
+			DefaultScope:  defaultScope,
+		}
 	}
 |	singleAtIdentifier EqOrAssignmentEq Expression
 	{

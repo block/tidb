@@ -37,8 +37,8 @@ func TestStartTransactionKeepsItsCharacteristics(t *testing.T) {
 
 func TestVariableAssignmentsKeepHowTheirScopeWasWritten(t *testing.T) {
 	type scope struct {
-		name                              string
-		global, defaulted, setTransaction bool
+		name                                                    string
+		global, persist, persistOnly, defaulted, setTransaction bool
 	}
 	for sql, expected := range map[string][]scope{
 		"SET @@autocommit = 1, @@session.autocommit = 1, autocommit = 1, @@global.autocommit = 1": {
@@ -47,13 +47,16 @@ func TestVariableAssignmentsKeepHowTheirScopeWasWritten(t *testing.T) {
 		},
 		"SET TRANSACTION READ ONLY":                              {{name: "tx_read_only", defaulted: true, setTransaction: true}},
 		"SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED": {{name: "tx_isolation", setTransaction: true}},
+		"SET PERSIST a = 1, @@persist_only.b = 2":                {{name: "a", persist: true}, {name: "b", persistOnly: true}},
 		"SET GLOBAL TRANSACTION READ WRITE":                      {{name: "tx_read_only", global: true, setTransaction: true}},
 	} {
 		statement, err := parser.New().ParseOneStmt(sql, "", "")
 		require.NoError(t, err, sql)
 		var actual []scope
 		for _, variable := range statement.(*ast.SetStmt).Variables {
-			actual = append(actual, scope{variable.Name, variable.IsGlobal, variable.DefaultScope, variable.SetTransaction})
+			actual = append(actual, scope{
+				variable.Name, variable.IsGlobal, variable.IsPersist, variable.IsPersistOnly, variable.DefaultScope, variable.SetTransaction,
+			})
 		}
 		require.Equal(t, expected, actual, sql)
 	}
