@@ -1110,6 +1110,11 @@ func (n *SelectStmt) AcceptInPlace(v InPlaceVisitor) bool {
 			}
 		}
 	}
+	if n.SelectIntoOpt != nil {
+		if !n.SelectIntoOpt.AcceptInPlace(v) {
+			return false
+		}
+	}
 	return v.Leave(n)
 }
 
@@ -1471,6 +1476,11 @@ func (n *WindowSpec) AcceptInPlace(v InPlaceVisitor) bool {
 func (n *SelectIntoOption) AcceptInPlace(v InPlaceVisitor) bool {
 	if skipChildren := v.Enter(n); skipChildren {
 		return v.Leave(n)
+	}
+	for _, variable := range n.Variables {
+		if !variable.AcceptInPlace(v) {
+			return false
+		}
 	}
 	return v.Leave(n)
 }

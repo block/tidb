@@ -1112,6 +1112,14 @@ func TestDMLStmt(t *testing.T) {
 
 		// select into outfile
 		{"select a, b from t into outfile '/tmp/result.txt'", true, "SELECT `a`,`b` FROM `t` INTO OUTFILE '/tmp/result.txt'"},
+		{"select a, b into @a, @B from t where c = 1", true, "SELECT `a`,`b` FROM `t` WHERE `c`=1 INTO @`a`,@`B`"},
+		{"select a from t limit 1 into @a", true, "SELECT `a` FROM `t` LIMIT 1 INTO @`a`"},
+		{"select @@sql_mode into @mode", true, "SELECT @@`sql_mode` INTO @`mode`"},
+		{"select 1 into outfile '/tmp/result.txt'", true, "SELECT 1 INTO OUTFILE '/tmp/result.txt'"},
+		{"select a into outfile '/tmp/result.txt' from t", true, "SELECT `a` FROM `t` INTO OUTFILE '/tmp/result.txt'"},
+		{"select a into @a from t into @b", false, ""},
+		{"select a into @a, from t", false, ""},
+		{"select a into @@sql_mode from t", false, ""},
 		{"select a from t order by a into outfile '/tmp/abc'", true, "SELECT `a` FROM `t` ORDER BY `a` INTO OUTFILE '/tmp/abc'"},
 		{"select 1 into outfile '/tmp/1.csv'", true, "SELECT 1 INTO OUTFILE '/tmp/1.csv'"},
 		{"select 1 for update into outfile '/tmp/1.csv'", true, "SELECT 1 FOR UPDATE INTO OUTFILE '/tmp/1.csv'"},

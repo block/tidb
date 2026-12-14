@@ -58,3 +58,11 @@ func TestVariableAssignmentsKeepHowTheirScopeWasWritten(t *testing.T) {
 		require.Equal(t, expected, actual, sql)
 	}
 }
+
+func TestSelectIntoKeepsTheSelectListText(t *testing.T) {
+	statement, err := parser.New().ParseOneStmt("SELECT a + 1 INTO @a FROM t", "", "")
+	require.NoError(t, err)
+	selection := statement.(*ast.SelectStmt)
+	require.Equal(t, "a + 1", selection.Fields.Fields[0].Text())
+	require.Equal(t, ast.SelectIntoVars, selection.SelectIntoOpt.Tp)
+}

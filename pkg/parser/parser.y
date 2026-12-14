@@ -1512,6 +1512,8 @@ func mergeFullTextParserParams(dst, src *ast.FullTextParserSpec) string {
 	SelectStmtFromTable                    "SELECT statement from table"
 	SelectStmtGroup                        "SELECT statement optional GROUP BY clause"
 	SelectStmtIntoOption                   "SELECT statement into clause"
+	SelectIntoClause                       "SELECT INTO clause"
+	SelectIntoVariableList                 "SELECT INTO user variable list"
 	SequenceOption                         "Create sequence option"
 	SequenceOptionList                     "Create sequence option list"
 	SetRoleOpt                             "Set role options"
@@ -1849,6 +1851,7 @@ func mergeFullTextParserParams(dst, src *ast.FullTextParserSpec) string {
 	ProcedurceLabelOpt              "Optional Procedure label name"
 
 %precedence empty
+%precedence into
 %precedence masking
 %precedence statsExtended
 %precedence as
@@ -7857,6 +7860,7 @@ GroupByClause:
 	}
 
 HavingClause:
+	%prec empty
 	{
 		$$ = nil
 	}
@@ -10997,13 +11001,30 @@ SelectStmtBasic:
 		}
 		$$ = st
 	}
+|	"SELECT" SelectStmtOpts SelectStmtFieldList SelectIntoClause HavingClause
+	{
+		st := &ast.SelectStmt{
+			SelectStmtOpts: $2.(*ast.SelectStmtOpts),
+			Distinct:       $2.(*ast.SelectStmtOpts).Distinct,
+			Fields:         $3.(*ast.FieldList),
+			Kind:           ast.SelectStmtKindSelect,
+			SelectIntoOpt:  $4.(*ast.SelectIntoOption),
+		}
+		if st.SelectStmtOpts.TableHints != nil {
+			st.TableHints = st.SelectStmtOpts.TableHints
+		}
+		if $5 != nil {
+			st.Having = $5.(*ast.HavingClause)
+		}
+		$$ = st
+	}
 
 SelectStmtFromDualTable:
 	SelectStmtBasic FromDual WhereClauseOptional
 	{
 		st := $1.(*ast.SelectStmt)
 		lastField := st.Fields.Fields[len(st.Fields.Fields)-1]
-		if lastField.Expr != nil && lastField.AsName.O == "" {
+		if lastField.Expr != nil && lastField.AsName.O == "" && st.SelectIntoOpt == nil {
 			lastEnd := yyS[yypt-1].offset - 1
 			parser.setNodeText(lastField, parser.src[lastField.Offset:lastEnd])
 		}
@@ -11018,7 +11039,7 @@ SelectStmtFromTable:
 		st := $1.(*ast.SelectStmt)
 		st.From = $3.(*ast.TableRefsClause)
 		lastField := st.Fields.Fields[len(st.Fields.Fields)-1]
-		if lastField.Expr != nil && lastField.AsName.O == "" {
+		if lastField.Expr != nil && lastField.AsName.O == "" && st.SelectIntoOpt == nil {
 			lastEnd := parser.endOffset(&yyS[yypt-5])
 			parser.setNodeText(lastField, parser.src[lastField.Offset:lastEnd])
 		}
@@ -11129,6 +11150,10 @@ SelectStmt:
 			st.Limit = $5.(*ast.Limit)
 		}
 		if $7 != nil {
+			if st.SelectIntoOpt != nil {
+				yylex.AppendError(yylex.Errorf("Multiple INTO clauses in one query block"))
+				return 1
+			}
 			st.SelectIntoOpt = $7.(*ast.SelectIntoOption)
 		}
 		$$ = st
@@ -11149,6 +11174,10 @@ SelectStmt:
 			st.LockInfo = $5.(*ast.SelectLockInfo)
 		}
 		if $6 != nil {
+			if st.SelectIntoOpt != nil {
+				yylex.AppendError(yylex.Errorf("Multiple INTO clauses in one query block"))
+				return 1
+			}
 			st.SelectIntoOpt = $6.(*ast.SelectIntoOption)
 		}
 		$$ = st
@@ -11166,6 +11195,10 @@ SelectStmt:
 			st.Limit = $3.(*ast.Limit)
 		}
 		if $5 != nil {
+			if st.SelectIntoOpt != nil {
+				yylex.AppendError(yylex.Errorf("Multiple INTO clauses in one query block"))
+				return 1
+			}
 			st.SelectIntoOpt = $5.(*ast.SelectIntoOption)
 		}
 		$$ = st
@@ -11188,6 +11221,10 @@ SelectStmt:
 			st.LockInfo = $5.(*ast.SelectLockInfo)
 		}
 		if $6 != nil {
+			if st.SelectIntoOpt != nil {
+				yylex.AppendError(yylex.Errorf("Multiple INTO clauses in one query block"))
+				return 1
+			}
 			st.SelectIntoOpt = $6.(*ast.SelectIntoOption)
 		}
 		$$ = st
@@ -11209,6 +11246,10 @@ SelectStmt:
 			st.LockInfo = $5.(*ast.SelectLockInfo)
 		}
 		if $6 != nil {
+			if st.SelectIntoOpt != nil {
+				yylex.AppendError(yylex.Errorf("Multiple INTO clauses in one query block"))
+				return 1
+			}
 			st.SelectIntoOpt = $6.(*ast.SelectIntoOption)
 		}
 		$$ = st
@@ -12064,6 +12105,13 @@ SelectStmtIntoOption:
 	{
 		$$ = nil
 	}
+|	SelectIntoClause
+
+SelectIntoClause:
+	"INTO" SelectIntoVariableList
+	{
+		$$ = &ast.SelectIntoOption{Tp: ast.SelectIntoVars, Variables: $2.([]*ast.VariableExpr)}
+	}
 |	"INTO" "OUTFILE" stringLit Fields Lines
 	{
 		x := &ast.SelectIntoOption{
@@ -12078,6 +12126,16 @@ SelectStmtIntoOption:
 		}
 
 		$$ = x
+	}
+
+SelectIntoVariableList:
+	UserVariable
+	{
+		$$ = []*ast.VariableExpr{$1.(*ast.VariableExpr)}
+	}
+|	SelectIntoVariableList ',' UserVariable
+	{
+		$$ = append($1.([]*ast.VariableExpr), $3.(*ast.VariableExpr))
 	}
 
 // See https://dev.mysql.com/doc/refman/5.7/en/subqueries.html
