@@ -42,6 +42,8 @@ type Token struct {
 	// Offset and End delimit the token's text in the SQL.
 	Offset int
 	End    int
+	// Text is the token as the parser reads it: a quoted name or string without its quotes or escapes.
+	Text string
 }
 
 // Tokenize splits sql into tokens as the parser reads it under mode, with comments. Versioned comments
@@ -59,7 +61,7 @@ func Tokenize(sql string, mode mysql.SQLMode) ([]Token, error) {
 			break
 		}
 		end := scanner.r.pos().Offset
-		tokens = append(tokens, Token{Kind: kindOf(tok, sql[symbol.offset:end]), Offset: symbol.offset, End: end})
+		tokens = append(tokens, Token{Kind: kindOf(tok, sql[symbol.offset:end]), Offset: symbol.offset, End: end, Text: textOf(symbol, sql[symbol.offset:end])})
 	}
 	if _, errs := scanner.Errors(); len(errs) > 0 {
 		return tokens, errs[0]
@@ -82,4 +84,12 @@ func kindOf(tok int, text string) TokenKind {
 		return TokenWord
 	}
 	return TokenSymbol
+}
+
+// textOf returns what the scanner read a token as, or its text for a token that the scanner reads nothing for.
+func textOf(symbol yySymType, text string) string {
+	if symbol.ident == "" {
+		return text
+	}
+	return symbol.ident
 }
