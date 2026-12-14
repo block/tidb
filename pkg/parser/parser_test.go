@@ -155,7 +155,7 @@ func TestSimple(t *testing.T) {
 		"following", "preceding", "unbounded", "respect", "nulls", "current", "last", "against", "expansion",
 		"chain", "error", "general", "nvarchar", "pack_keys", "p", "shard_row_id_bits", "pre_split_regions",
 		"constraints", "role", "replicas", "policy", "s3", "strict", "running", "stop", "preserve", "placement", "attributes", "attribute", "resource",
-		"burstable", "calibrate", "masking", "rollup",
+		"burstable", "calibrate", "masking", "rollup", "work",
 	}
 	for _, kw := range unreservedKws {
 		src := fmt.Sprintf("SELECT %s FROM tbl;", kw)
@@ -1740,7 +1740,7 @@ func TestDBAStmt(t *testing.T) {
 		{"SET @MYSQLDUMP_TEMP_LOG_BIN = @@SESSION.SQL_LOG_BIN", true, "SET @`MYSQLDUMP_TEMP_LOG_BIN`=@@SESSION.`SQL_LOG_BIN`"},
 		{"SET LOCAL autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
 		{"SET @@local.autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
-		{"SET @@autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
+		{"SET @@autocommit = 1", true, "SET @@`autocommit`=1"},
 		{"SET autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
 		// global system variables
 		{"SET GLOBAL autocommit = 1", true, "SET @@GLOBAL.`autocommit`=1"},
@@ -1755,7 +1755,7 @@ func TestDBAStmt(t *testing.T) {
 		{"SET @@global.autocommit = default", true, "SET @@GLOBAL.`autocommit`=DEFAULT"},
 		{"SET @@session.autocommit = default", true, "SET @@SESSION.`autocommit`=DEFAULT"},
 		// set binary value
-		{"SET @@character_set_results = binary", true, "SET @@SESSION.`character_set_results`=_UTF8MB4'BINARY'"},
+		{"SET @@character_set_results = binary", true, "SET @@`character_set_results`=_UTF8MB4'BINARY'"},
 		// SET CHARACTER SET
 		{"SET CHARACTER SET utf8mb4;", true, "SET CHARSET 'utf8mb4'"},
 		{"SET CHARACTER SET 'utf8mb4';", true, "SET CHARSET 'utf8mb4'"},
@@ -1763,19 +1763,21 @@ func TestDBAStmt(t *testing.T) {
 		{"SET PASSWORD = 'password';", true, "SET PASSWORD='password'"},
 		{"SET PASSWORD FOR 'root'@'localhost' = 'password';", true, "SET PASSWORD FOR `root`@`localhost`='password'"},
 		// SET TRANSACTION Syntax
-		{"SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ", true, "SET @@SESSION.`tx_isolation`=_UTF8MB4'REPEATABLE-READ'"},
-		{"SET GLOBAL TRANSACTION ISOLATION LEVEL REPEATABLE READ", true, "SET @@GLOBAL.`tx_isolation`=_UTF8MB4'REPEATABLE-READ'"},
-		{"SET SESSION TRANSACTION READ WRITE", true, "SET @@SESSION.`tx_read_only`=_UTF8MB4'0'"},
-		{"SET SESSION TRANSACTION READ ONLY", true, "SET @@SESSION.`tx_read_only`=_UTF8MB4'1'"},
-		{"SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED", true, "SET @@SESSION.`tx_isolation`=_UTF8MB4'READ-COMMITTED'"},
-		{"SET SESSION TRANSACTION ISOLATION LEVEL READ UNCOMMITTED", true, "SET @@SESSION.`tx_isolation`=_UTF8MB4'READ-UNCOMMITTED'"},
-		{"SET SESSION TRANSACTION ISOLATION LEVEL SERIALIZABLE", true, "SET @@SESSION.`tx_isolation`=_UTF8MB4'SERIALIZABLE'"},
-		{"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ", true, "SET @@SESSION.`tx_isolation_one_shot`=_UTF8MB4'REPEATABLE-READ'"},
-		{"SET TRANSACTION READ WRITE", true, "SET @@SESSION.`tx_read_only`=_UTF8MB4'0'"},
-		{"SET TRANSACTION READ ONLY", true, "SET @@SESSION.`tx_read_only`=_UTF8MB4'1'"},
-		{"SET TRANSACTION ISOLATION LEVEL READ COMMITTED", true, "SET @@SESSION.`tx_isolation_one_shot`=_UTF8MB4'READ-COMMITTED'"},
-		{"SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED", true, "SET @@SESSION.`tx_isolation_one_shot`=_UTF8MB4'READ-UNCOMMITTED'"},
-		{"SET TRANSACTION ISOLATION LEVEL SERIALIZABLE", true, "SET @@SESSION.`tx_isolation_one_shot`=_UTF8MB4'SERIALIZABLE'"},
+		{"SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ", true, "SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ"},
+		{"SET GLOBAL TRANSACTION ISOLATION LEVEL REPEATABLE READ", true, "SET GLOBAL TRANSACTION ISOLATION LEVEL REPEATABLE READ"},
+		{"SET SESSION TRANSACTION READ WRITE", true, "SET SESSION TRANSACTION READ WRITE"},
+		{"SET SESSION TRANSACTION READ ONLY", true, "SET SESSION TRANSACTION READ ONLY"},
+		{"SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED", true, "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED"},
+		{"SET SESSION TRANSACTION ISOLATION LEVEL READ UNCOMMITTED", true, "SET SESSION TRANSACTION ISOLATION LEVEL READ UNCOMMITTED"},
+		{"SET SESSION TRANSACTION ISOLATION LEVEL SERIALIZABLE", true, "SET SESSION TRANSACTION ISOLATION LEVEL SERIALIZABLE"},
+		{"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ", true, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"},
+		{"SET TRANSACTION READ WRITE", true, "SET TRANSACTION READ WRITE"},
+		{"SET TRANSACTION READ ONLY", true, "SET TRANSACTION READ ONLY"},
+		{"SET TRANSACTION ISOLATION LEVEL READ COMMITTED", true, "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"},
+		{"SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED", true, "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED"},
+		{"SET TRANSACTION ISOLATION LEVEL SERIALIZABLE", true, "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"},
+		{"set transaction isolation level read committed, read only", true, "SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY"},
+		{"SET GLOBAL TRANSACTION READ WRITE, ISOLATION LEVEL SERIALIZABLE", true, "SET GLOBAL TRANSACTION READ WRITE, ISOLATION LEVEL SERIALIZABLE"},
 		// for set names
 		{"set names utf8", true, "SET NAMES 'utf8'"},
 		{"set names utf8 collate utf8_unicode_ci", true, "SET NAMES 'utf8' COLLATE 'utf8_unicode_ci'"},
@@ -6078,7 +6080,7 @@ func TestComment(t *testing.T) {
 		{"create table t (c int) comment 'comment'", true, "CREATE TABLE `t` (`c` INT) COMMENT = 'comment'"},
 		{"create table t (c int) comment comment", false, ""},
 		{"create table t (comment text)", true, "CREATE TABLE `t` (`comment` TEXT)"},
-		{"START TRANSACTION /*!40108 WITH CONSISTENT SNAPSHOT */", true, "START TRANSACTION"},
+		{"START TRANSACTION /*!40108 WITH CONSISTENT SNAPSHOT */", true, "START TRANSACTION WITH CONSISTENT SNAPSHOT"},
 		// for comment in query
 		{"/*comment*/ /*comment*/ select c /* this is a comment */ from t;", true, "SELECT `c` FROM `t`"},
 		// for unclosed comment
@@ -7890,8 +7892,18 @@ func TestFulltextSearch(t *testing.T) {
 
 func TestStartTransaction(t *testing.T) {
 	cases := []testCase{
-		{"START TRANSACTION READ WRITE", true, "START TRANSACTION"},
-		{"START TRANSACTION WITH CONSISTENT SNAPSHOT", true, "START TRANSACTION"},
+		{"START TRANSACTION READ WRITE", true, "START TRANSACTION READ WRITE"},
+		{"START TRANSACTION WITH CONSISTENT SNAPSHOT", true, "START TRANSACTION WITH CONSISTENT SNAPSHOT"},
+		{"START TRANSACTION READ WRITE, WITH CONSISTENT SNAPSHOT", true, "START TRANSACTION WITH CONSISTENT SNAPSHOT, READ WRITE"},
+		{"START TRANSACTION READ ONLY, WITH CONSISTENT SNAPSHOT, READ ONLY", true, "START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY"},
+		{"START TRANSACTION READ ONLY, READ WRITE", false, ""},
+		{"START TRANSACTION READ ONLY,", false, ""},
+		{"BEGIN WORK", true, "START TRANSACTION"},
+		{"COMMIT WORK", true, "COMMIT"},
+		{"COMMIT WORK AND NO CHAIN RELEASE", true, "COMMIT RELEASE"},
+		{"ROLLBACK WORK AND CHAIN", true, "ROLLBACK AND CHAIN"},
+		{"ROLLBACK WORK TO SAVEPOINT s", true, "ROLLBACK TO s"},
+		{"SELECT work FROM work", true, "SELECT `work` FROM `work`"},
 		{"START TRANSACTION WITH CAUSAL CONSISTENCY ONLY", true, "START TRANSACTION WITH CAUSAL CONSISTENCY ONLY"},
 		{"START TRANSACTION READ ONLY", true, "START TRANSACTION READ ONLY"},
 		{"START TRANSACTION READ ONLY AS OF", false, ""},
@@ -8242,7 +8254,7 @@ func TestAsOfClause(t *testing.T) {
 		{"select * from `t` as of timestamp '2021-04-15 00:00:00'", true, "SELECT * FROM `t` AS OF TIMESTAMP _UTF8MB4'2021-04-15 00:00:00'"},
 		{"SELECT * FROM (`a` AS OF TIMESTAMP TIDB_BOUNDED_STALENESS(DATE_SUB(NOW(), INTERVAL 3 SECOND), NOW())) JOIN `b` AS OF TIMESTAMP TIDB_BOUNDED_STALENESS(DATE_SUB(NOW(), INTERVAL 3 SECOND), NOW());", true, "SELECT * FROM (`a` AS OF TIMESTAMP TIDB_BOUNDED_STALENESS(DATE_SUB(NOW(), INTERVAL 3 SECOND), NOW())) JOIN `b` AS OF TIMESTAMP TIDB_BOUNDED_STALENESS(DATE_SUB(NOW(), INTERVAL 3 SECOND), NOW())"},
 		{"INSERT INTO `employees` (SELECT * FROM `employees` AS OF TIMESTAMP (DATE_SUB(NOW(), INTERVAL _UTF8MB4'60' MINUTE)) NOT IN (SELECT * FROM `employees`))", true, "INSERT INTO `employees` (SELECT * FROM `employees` AS OF TIMESTAMP (DATE_SUB(NOW(), INTERVAL _UTF8MB4'60' MINUTE)) NOT IN (SELECT * FROM `employees`))"},
-		{"SET TRANSACTION READ ONLY as of timestamp '2021-04-21 00:42:12'", true, "SET @@SESSION.`tx_read_ts`=_UTF8MB4'2021-04-21 00:42:12'"},
+		{"SET TRANSACTION READ ONLY as of timestamp '2021-04-21 00:42:12'", true, "SET TRANSACTION READ ONLY AS OF TIMESTAMP _UTF8MB4'2021-04-21 00:42:12'"},
 		{"START TRANSACTION READ ONLY AS OF TIMESTAMP '2015-09-21 00:07:01'", true, "START TRANSACTION READ ONLY AS OF TIMESTAMP _UTF8MB4'2015-09-21 00:07:01'"},
 		{"START TRANSACTION READ ONLY AS OF TIMESTAMP TIDB_BOUNDED_STALENESS(_UTF8MB4'2015-09-21 00:07:01', NOW())", true, "START TRANSACTION READ ONLY AS OF TIMESTAMP TIDB_BOUNDED_STALENESS(_UTF8MB4'2015-09-21 00:07:01', NOW())"},
 		{"START TRANSACTION READ ONLY AS OF TIMESTAMP TIDB_BOUNDED_STALENESS(DATE_SUB(NOW(), INTERVAL 3 SECOND), NOW())", true, "START TRANSACTION READ ONLY AS OF TIMESTAMP TIDB_BOUNDED_STALENESS(DATE_SUB(NOW(), INTERVAL 3 SECOND), NOW())"},

@@ -1090,6 +1090,9 @@ type BeginStmt struct {
 	Mode                  string
 	CausalConsistencyOnly bool
 	ReadOnly              bool
+	// ReadWrite and ConsistentSnapshot are the START TRANSACTION characteristics of those names.
+	ReadWrite          bool
+	ConsistentSnapshot bool
 	// AS OF is used to read the data at a specific point of time.
 	// Should only be used when ReadOnly is true.
 	AsOf *AsOfClause
@@ -1098,22 +1101,39 @@ type BeginStmt struct {
 // Restore implements Node interface.
 func (n *BeginStmt) Restore(ctx *format.RestoreCtx) error {
 	if n.Mode == "" {
-		if n.ReadOnly {
-			ctx.WriteKeyWord("START TRANSACTION READ ONLY")
-			if n.AsOf != nil {
-				ctx.WriteKeyWord(" ")
-				return n.AsOf.Restore(ctx)
-			}
-		} else if n.CausalConsistencyOnly {
+		switch {
+		case n.AsOf != nil:
+			ctx.WriteKeyWord("START TRANSACTION READ ONLY ")
+			return n.AsOf.Restore(ctx)
+		case n.CausalConsistencyOnly:
 			ctx.WriteKeyWord("START TRANSACTION WITH CAUSAL CONSISTENCY ONLY")
-		} else {
+		default:
 			ctx.WriteKeyWord("START TRANSACTION")
+			n.restoreCharacteristics(ctx)
 		}
 	} else {
 		ctx.WriteKeyWord("BEGIN ")
 		ctx.WriteKeyWord(n.Mode)
 	}
 	return nil
+}
+
+func (n *BeginStmt) restoreCharacteristics(ctx *format.RestoreCtx) {
+	separator := " "
+	write := func(characteristic string) {
+		ctx.WritePlain(separator)
+		ctx.WriteKeyWord(characteristic)
+		separator = ", "
+	}
+	if n.ConsistentSnapshot {
+		write("WITH CONSISTENT SNAPSHOT")
+	}
+	if n.ReadOnly {
+		write("READ ONLY")
+	}
+	if n.ReadWrite {
+		write("READ WRITE")
+	}
 }
 
 // Accept implements Node Accept interface.
@@ -1287,6 +1307,11 @@ type VariableAssignment struct {
 	IsInstance bool
 	IsGlobal   bool
 	IsSystem   bool
+	// DefaultScope is whether no scope was written, as in @@name or SET TRANSACTION. MySQL applies
+	// a transaction characteristic assigned so to the next transaction only.
+	DefaultScope bool
+	// SetTransaction is whether SET TRANSACTION wrote the assignment, so the parser chose its name.
+	SetTransaction bool
 
 	// ExtendValue is a way to store extended info.
 	// VariableAssignment should be able to store information for SetCharset/SetPWD Stmt.
@@ -1300,13 +1325,12 @@ func (n *VariableAssignment) Restore(ctx *format.RestoreCtx) error {
 	if n.IsSystem {
 		ctx.WritePlain("@@")
 		if n.IsGlobal {
-			ctx.WriteKeyWord("GLOBAL")
+			ctx.WriteKeyWord("GLOBAL.")
 		} else if n.IsInstance {
-			ctx.WriteKeyWord("INSTANCE")
-		} else {
-			ctx.WriteKeyWord("SESSION")
+			ctx.WriteKeyWord("INSTANCE.")
+		} else if !n.DefaultScope {
+			ctx.WriteKeyWord("SESSION.")
 		}
-		ctx.WritePlain(".")
 	} else if n.Name != SetNames && n.Name != SetCharset {
 		ctx.WriteKeyWord("@")
 	}
@@ -1349,6 +1373,35 @@ var embeddingAPIKeySysVars = map[string]struct{}{
 	"tidb_exp_embed_huggingface_api_key": {},
 	"tidb_exp_embed_nvidia_nim_api_key":  {},
 	"tidb_exp_embed_gemini_api_key":      {},
+}
+
+// restoreTransactionCharacteristic restores an assignment that SET TRANSACTION wrote, from the name it was given.
+func (n *VariableAssignment) restoreTransactionCharacteristic(ctx *format.RestoreCtx) error {
+	switch n.Name {
+	case "tx_isolation", "tx_isolation_one_shot":
+		value, ok := n.Value.(ValueExpr)
+		if !ok {
+			return errors.Errorf("isolation level %T is not a value", n.Value)
+		}
+		ctx.WriteKeyWord("ISOLATION LEVEL ")
+		ctx.WriteKeyWord(strings.ReplaceAll(value.GetString(), "-", " "))
+	case "tx_read_only":
+		value, ok := n.Value.(ValueExpr)
+		if !ok {
+			return errors.Errorf("access mode %T is not a value", n.Value)
+		}
+		if value.GetString() == "1" {
+			ctx.WriteKeyWord("READ ONLY")
+		} else {
+			ctx.WriteKeyWord("READ WRITE")
+		}
+	case "tx_read_ts":
+		ctx.WriteKeyWord("READ ONLY AS OF TIMESTAMP ")
+		return n.Value.Restore(ctx)
+	default:
+		return errors.Errorf("%s is not a transaction characteristic", n.Name)
+	}
+	return nil
 }
 
 // Accept implements Node interface.
@@ -1608,11 +1661,35 @@ type SetStmt struct {
 // Restore implements Node interface.
 func (n *SetStmt) Restore(ctx *format.RestoreCtx) error {
 	ctx.WriteKeyWord("SET ")
+	if len(n.Variables) > 0 && n.Variables[0].SetTransaction {
+		return n.restoreTransaction(ctx)
+	}
 	for i, v := range n.Variables {
 		if i != 0 {
 			ctx.WritePlain(", ")
 		}
 		if err := v.Restore(ctx); err != nil {
+			return errors.Annotatef(err, "An error occurred while restore SetStmt.Variables[%d]", i)
+		}
+	}
+	return nil
+}
+
+// restoreTransaction restores SET TRANSACTION, whose assignments share one scope.
+func (n *SetStmt) restoreTransaction(ctx *format.RestoreCtx) error {
+	first := n.Variables[0]
+	switch {
+	case first.IsGlobal:
+		ctx.WriteKeyWord("GLOBAL ")
+	case !first.DefaultScope:
+		ctx.WriteKeyWord("SESSION ")
+	}
+	ctx.WriteKeyWord("TRANSACTION ")
+	for i, v := range n.Variables {
+		if i != 0 {
+			ctx.WritePlain(", ")
+		}
+		if err := v.restoreTransactionCharacteristic(ctx); err != nil {
 			return errors.Annotatef(err, "An error occurred while restore SetStmt.Variables[%d]", i)
 		}
 	}

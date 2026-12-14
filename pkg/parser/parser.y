@@ -817,6 +817,7 @@ func mergeFullTextParserParams(dst, src *ast.FullTextParserSpec) string {
 	weightString               "WEIGHT_STRING"
 	without                    "WITHOUT"
 	withSysTable               "WITH_SYS_TABLE"
+	work                       "WORK"
 	workload                   "WORKLOAD"
 	x509                       "X509"
 	yearType                   "YEAR"
@@ -1574,6 +1575,8 @@ func mergeFullTextParserParams(dst, src *ast.FullTextParserSpec) string {
 	TrafficReplayOpt                       "Traffic replay option"
 	TrafficReplayOptList                   "Traffic replay option list"
 	LockType                               "Table locks type"
+	StartTransactionCharacteristic         "START TRANSACTION characteristic"
+	StartTransactionCharacteristicList     "START TRANSACTION characteristic list"
 	TransactionChar                        "Transaction characteristic"
 	TransactionChars                       "Transaction characteristic list"
 	TrimDirection                          "Trim string direction"
@@ -1767,6 +1770,7 @@ func mergeFullTextParserParams(dst, src *ast.FullTextParserSpec) string {
 	KeyOrIndex          "{KEY|INDEX}"
 	ColumnKeywordOpt    "Column keyword or empty"
 	PrimaryOpt          "Optional primary keyword"
+	WorkOpt             "Optional WORK keyword"
 	NowSym              "CURRENT_TIMESTAMP/LOCALTIME/LOCALTIMESTAMP"
 	NowSymFunc          "CURRENT_TIMESTAMP/LOCALTIME/LOCALTIMESTAMP/NOW"
 	CurdateSym          "CURDATE or CURRENT_DATE"
@@ -3951,28 +3955,27 @@ BeginTransactionStmt:
 			Mode: ast.Optimistic,
 		}
 	}
+|	"BEGIN" "WORK"
+	{
+		$$ = &ast.BeginStmt{}
+	}
 |	"START" "TRANSACTION"
 	{
 		$$ = &ast.BeginStmt{}
 	}
-|	"START" "TRANSACTION" "READ" "WRITE"
+|	"START" "TRANSACTION" StartTransactionCharacteristicList
 	{
-		$$ = &ast.BeginStmt{}
-	}
-|	"START" "TRANSACTION" "WITH" "CONSISTENT" "SNAPSHOT"
-	{
-		$$ = &ast.BeginStmt{}
+		begin := $3.(*ast.BeginStmt)
+		if begin.ReadOnly && begin.ReadWrite {
+			yylex.AppendError(yylex.Errorf("START TRANSACTION cannot be both READ ONLY and READ WRITE"))
+			return 1
+		}
+		$$ = begin
 	}
 |	"START" "TRANSACTION" "WITH" "CAUSAL" "CONSISTENCY" "ONLY"
 	{
 		$$ = &ast.BeginStmt{
 			CausalConsistencyOnly: true,
-		}
-	}
-|	"START" "TRANSACTION" "READ" "ONLY"
-	{
-		$$ = &ast.BeginStmt{
-			ReadOnly: true,
 		}
 	}
 |	"START" "TRANSACTION" "READ" "ONLY" AsOfClause
@@ -3981,6 +3984,31 @@ BeginTransactionStmt:
 			ReadOnly: true,
 			AsOf:     $5.(*ast.AsOfClause),
 		}
+	}
+
+StartTransactionCharacteristicList:
+	StartTransactionCharacteristic
+|	StartTransactionCharacteristicList ',' StartTransactionCharacteristic
+	{
+		begin, next := $1.(*ast.BeginStmt), $3.(*ast.BeginStmt)
+		begin.ReadOnly = begin.ReadOnly || next.ReadOnly
+		begin.ReadWrite = begin.ReadWrite || next.ReadWrite
+		begin.ConsistentSnapshot = begin.ConsistentSnapshot || next.ConsistentSnapshot
+		$$ = begin
+	}
+
+StartTransactionCharacteristic:
+	"READ" "WRITE"
+	{
+		$$ = &ast.BeginStmt{ReadWrite: true}
+	}
+|	"READ" "ONLY"
+	{
+		$$ = &ast.BeginStmt{ReadOnly: true}
+	}
+|	"WITH" "CONSISTENT" "SNAPSHOT"
+	{
+		$$ = &ast.BeginStmt{ConsistentSnapshot: true}
 	}
 
 BinlogStmt:
@@ -4103,14 +4131,18 @@ ColumnNameOrUserVarListOptWithBrackets:
 	}
 
 CommitStmt:
-	"COMMIT"
+	"COMMIT" WorkOpt
 	{
 		$$ = &ast.CommitStmt{}
 	}
-|	"COMMIT" CompletionTypeWithinTransaction
+|	"COMMIT" WorkOpt CompletionTypeWithinTransaction
 	{
-		$$ = &ast.CommitStmt{CompletionType: $2.(ast.CompletionType)}
+		$$ = &ast.CommitStmt{CompletionType: $3.(ast.CompletionType)}
 	}
+
+WorkOpt:
+	{}
+|	"WORK"
 
 PrimaryOpt:
 	{}
@@ -8477,6 +8509,7 @@ UnReservedKeyword:
 |	"SECONDARY_UNLOAD"
 |	"VALIDATION"
 |	"WITHOUT"
+|	"WORK"
 |	"RTREE"
 |	"HYPO"
 |	"EXCHANGE"
@@ -10882,21 +10915,21 @@ DeallocateSym:
 |	"DROP"
 
 RollbackStmt:
-	"ROLLBACK"
+	"ROLLBACK" WorkOpt
 	{
 		$$ = &ast.RollbackStmt{}
 	}
-|	"ROLLBACK" CompletionTypeWithinTransaction
+|	"ROLLBACK" WorkOpt CompletionTypeWithinTransaction
 	{
-		$$ = &ast.RollbackStmt{CompletionType: $2.(ast.CompletionType)}
+		$$ = &ast.RollbackStmt{CompletionType: $3.(ast.CompletionType)}
 	}
-|	"ROLLBACK" "TO" Identifier
-	{
-		$$ = &ast.RollbackStmt{SavepointName: $3}
-	}
-|	"ROLLBACK" "TO" "SAVEPOINT" Identifier
+|	"ROLLBACK" WorkOpt "TO" Identifier
 	{
 		$$ = &ast.RollbackStmt{SavepointName: $4}
+	}
+|	"ROLLBACK" WorkOpt "TO" "SAVEPOINT" Identifier
+	{
+		$$ = &ast.RollbackStmt{SavepointName: $5}
 	}
 
 CompletionTypeWithinTransaction:
@@ -12469,17 +12502,24 @@ SetStmt:
 		vars := $4.([]*ast.VariableAssignment)
 		for _, v := range vars {
 			v.IsGlobal = true
+			v.SetTransaction = true
 		}
 		$$ = &ast.SetStmt{Variables: vars}
 	}
 |	"SET" "SESSION" "TRANSACTION" TransactionChars
 	{
-		$$ = &ast.SetStmt{Variables: $4.([]*ast.VariableAssignment)}
+		vars := $4.([]*ast.VariableAssignment)
+		for _, v := range vars {
+			v.SetTransaction = true
+		}
+		$$ = &ast.SetStmt{Variables: vars}
 	}
 |	"SET" "TRANSACTION" TransactionChars
 	{
 		assigns := $3.([]*ast.VariableAssignment)
 		for i := 0; i < len(assigns); i++ {
+			assigns[i].SetTransaction = true
+			assigns[i].DefaultScope = true
 			if assigns[i].Name == "tx_isolation" {
 				// A special session variable that make setting tx_isolation take effect one time.
 				assigns[i].Name = "tx_isolation_one_shot"
@@ -12684,10 +12724,13 @@ VariableAssignment:
 			v = strings.TrimPrefix(v, "@@session.")
 		} else if strings.HasPrefix(v, "@@local.") {
 			v = strings.TrimPrefix(v, "@@local.")
-		} else if strings.HasPrefix(v, "@@") {
-			v = strings.TrimPrefix(v, "@@")
 		}
-		$$ = &ast.VariableAssignment{Name: v, Value: $3, IsGlobal: isGlobal, IsInstance: isInstance, IsSystem: true}
+		defaultScope := false
+		if strings.HasPrefix(v, "@@") {
+			v = strings.TrimPrefix(v, "@@")
+			defaultScope = true
+		}
+		$$ = &ast.VariableAssignment{Name: v, Value: $3, IsGlobal: isGlobal, IsInstance: isInstance, IsSystem: true, DefaultScope: defaultScope}
 	}
 |	singleAtIdentifier EqOrAssignmentEq Expression
 	{
