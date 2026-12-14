@@ -1737,7 +1737,7 @@ func TestDBAStmt(t *testing.T) {
 		{"SET @@session.autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
 		{"SET @@SESSION.autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
 		{"SET @@GLOBAL.GTID_PURGED = '123'", true, "SET @@GLOBAL.`gtid_purged`=_UTF8MB4'123'"},
-		{"SET @MYSQLDUMP_TEMP_LOG_BIN = @@SESSION.SQL_LOG_BIN", true, "SET @`MYSQLDUMP_TEMP_LOG_BIN`=@@SESSION.`sql_log_bin`"},
+		{"SET @MYSQLDUMP_TEMP_LOG_BIN = @@SESSION.SQL_LOG_BIN", true, "SET @`MYSQLDUMP_TEMP_LOG_BIN`=@@SESSION.`SQL_LOG_BIN`"},
 		{"SET LOCAL autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
 		{"SET @@local.autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
 		{"SET @@autocommit = 1", true, "SET @@SESSION.`autocommit`=1"},
@@ -1748,7 +1748,7 @@ func TestDBAStmt(t *testing.T) {
 		// set through mysql extension assignment syntax
 		{"SET autocommit := 1", true, "SET @@SESSION.`autocommit`=1"},
 		{"SET @@session.autocommit := 1", true, "SET @@SESSION.`autocommit`=1"},
-		{"SET @MYSQLDUMP_TEMP_LOG_BIN := @@SESSION.SQL_LOG_BIN", true, "SET @`MYSQLDUMP_TEMP_LOG_BIN`=@@SESSION.`sql_log_bin`"},
+		{"SET @MYSQLDUMP_TEMP_LOG_BIN := @@SESSION.SQL_LOG_BIN", true, "SET @`MYSQLDUMP_TEMP_LOG_BIN`=@@SESSION.`SQL_LOG_BIN`"},
 		{"SET LOCAL autocommit := 1", true, "SET @@SESSION.`autocommit`=1"},
 		{"SET @@global.autocommit := default", true, "SET @@GLOBAL.`autocommit`=DEFAULT"},
 		// set default value
@@ -7650,42 +7650,49 @@ func TestQuotedSystemVariables(t *testing.T) {
 	ss := st.(*ast.SelectStmt)
 	expected := []*ast.VariableExpr{
 		{
+			WrittenName:   "Sql_Mode",
 			Name:          "sql_mode",
 			IsGlobal:      false,
 			IsSystem:      true,
 			ExplicitScope: false,
 		},
 		{
+			WrittenName:   "SQL_MODE",
 			Name:          "sql_mode",
 			IsGlobal:      false,
 			IsSystem:      true,
 			ExplicitScope: false,
 		},
 		{
+			WrittenName:   "sql_mode",
 			Name:          "sql_mode",
 			IsGlobal:      false,
 			IsSystem:      true,
 			ExplicitScope: true,
 		},
 		{
+			WrittenName:   "s ql`mode",
 			Name:          "s ql`mode",
 			IsGlobal:      true,
 			IsSystem:      true,
 			ExplicitScope: true,
 		},
 		{
+			WrittenName:   "sql\nmode",
 			Name:          "sql\nmode",
 			IsGlobal:      false,
 			IsSystem:      true,
 			ExplicitScope: true,
 		},
 		{
+			WrittenName:   `sql"mode`,
 			Name:          `sql"mode`,
 			IsGlobal:      false,
 			IsSystem:      true,
 			ExplicitScope: true,
 		},
 		{
+			WrittenName:   "sql_mode",
 			Name:          "sql_mode",
 			IsGlobal:      false,
 			IsSystem:      true,
@@ -7699,6 +7706,7 @@ func TestQuotedSystemVariables(t *testing.T) {
 		ve := field.Expr.(*ast.VariableExpr)
 		comment := fmt.Sprintf("field %d, ve = %v", i, ve)
 		require.Equal(t, expected[i].Name, ve.Name, comment)
+		require.Equal(t, expected[i].WrittenName, ve.WrittenName, comment)
 		require.Equal(t, expected[i].IsGlobal, ve.IsGlobal, comment)
 		require.Equal(t, expected[i].IsInstance, ve.IsInstance, comment)
 		require.Equal(t, expected[i].IsSystem, ve.IsSystem, comment)

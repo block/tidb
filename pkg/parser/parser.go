@@ -24128,30 +24128,21 @@ yynewstate:
 		}
 	case 2254:
 		{
-			v := strings.ToLower(yyS[yypt-0].ident)
-			var isGlobal bool
-			var isInstance bool
-			explicitScope := true
-			if strings.HasPrefix(v, "@@global.") {
-				isGlobal = true
-				v = strings.TrimPrefix(v, "@@global.")
-			} else if strings.HasPrefix(v, "@@instance.") {
-				isInstance = true
-				v = strings.TrimPrefix(v, "@@instance.")
-			} else if strings.HasPrefix(v, "@@session.") {
-				v = strings.TrimPrefix(v, "@@session.")
-			} else if strings.HasPrefix(v, "@@local.") {
-				v = strings.TrimPrefix(v, "@@local.")
-			} else if strings.HasPrefix(v, "@@") {
-				v, explicitScope = strings.TrimPrefix(v, "@@"), false
+			written, isGlobal, isInstance, explicitScope := strings.TrimPrefix(yyS[yypt-0].ident, "@@"), false, false, false
+			for _, scope := range []string{"global.", "instance.", "session.", "local."} {
+				if len(written) >= len(scope) && strings.EqualFold(written[:len(scope)], scope) {
+					written, explicitScope = written[len(scope):], true
+					isGlobal, isInstance = scope == "global.", scope == "instance."
+					break
+				}
 			}
-			parser.yyVAL.expr = &ast.VariableExpr{Name: v, IsGlobal: isGlobal, IsInstance: isInstance, IsSystem: true, ExplicitScope: explicitScope}
+			parser.yyVAL.expr = &ast.VariableExpr{Name: strings.ToLower(written), WrittenName: written, IsGlobal: isGlobal, IsInstance: isInstance, IsSystem: true, ExplicitScope: explicitScope}
 		}
 	case 2255:
 		{
 			v := yyS[yypt-0].ident
 			v = strings.TrimPrefix(v, "@")
-			parser.yyVAL.expr = &ast.VariableExpr{Name: v, IsGlobal: false, IsSystem: false}
+			parser.yyVAL.expr = &ast.VariableExpr{Name: v, WrittenName: v, IsGlobal: false, IsSystem: false}
 		}
 	case 2256:
 		{

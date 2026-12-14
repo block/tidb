@@ -12787,24 +12787,15 @@ Variable:
 SystemVariable:
 	doubleAtIdentifier
 	{
-		v := strings.ToLower($1)
-		var isGlobal bool
-		var isInstance bool
-		explicitScope := true
-		if strings.HasPrefix(v, "@@global.") {
-			isGlobal = true
-			v = strings.TrimPrefix(v, "@@global.")
-		} else if strings.HasPrefix(v, "@@instance.") {
-			isInstance = true
-			v = strings.TrimPrefix(v, "@@instance.")
-		} else if strings.HasPrefix(v, "@@session.") {
-			v = strings.TrimPrefix(v, "@@session.")
-		} else if strings.HasPrefix(v, "@@local.") {
-			v = strings.TrimPrefix(v, "@@local.")
-		} else if strings.HasPrefix(v, "@@") {
-			v, explicitScope = strings.TrimPrefix(v, "@@"), false
+		written, isGlobal, isInstance, explicitScope := strings.TrimPrefix($1, "@@"), false, false, false
+		for _, scope := range []string{"global.", "instance.", "session.", "local."} {
+			if len(written) >= len(scope) && strings.EqualFold(written[:len(scope)], scope) {
+				written, explicitScope = written[len(scope):], true
+				isGlobal, isInstance = scope == "global.", scope == "instance."
+				break
+			}
 		}
-		$$ = &ast.VariableExpr{Name: v, IsGlobal: isGlobal, IsInstance: isInstance, IsSystem: true, ExplicitScope: explicitScope}
+		$$ = &ast.VariableExpr{Name: strings.ToLower(written), WrittenName: written, IsGlobal: isGlobal, IsInstance: isInstance, IsSystem: true, ExplicitScope: explicitScope}
 	}
 
 UserVariable:
@@ -12812,7 +12803,7 @@ UserVariable:
 	{
 		v := $1
 		v = strings.TrimPrefix(v, "@")
-		$$ = &ast.VariableExpr{Name: v, IsGlobal: false, IsSystem: false}
+		$$ = &ast.VariableExpr{Name: v, WrittenName: v, IsGlobal: false, IsSystem: false}
 	}
 
 Username:

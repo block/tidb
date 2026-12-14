@@ -1527,8 +1527,10 @@ func (n *ValuesExpr) Accept(v Visitor) (Node, bool) {
 // VariableExpr is the expression for variable.
 type VariableExpr struct {
 	exprNode
-	// Name is the variable name.
+	// Name is the variable name, in lower case for a system variable.
 	Name string
+	// WrittenName is the variable name as written, without its scope. MySQL names a column that selects it so.
+	WrittenName string
 	// IsGlobal indicates whether this variable is global.
 	IsGlobal bool
 	// IsInstance indicates whether this variable is instance.
@@ -1558,7 +1560,11 @@ func (n *VariableExpr) Restore(ctx *format.RestoreCtx) error {
 	} else {
 		ctx.WritePlain("@")
 	}
-	ctx.WriteName(n.Name)
+	if n.WrittenName != "" {
+		ctx.WriteName(n.WrittenName)
+	} else {
+		ctx.WriteName(n.Name)
+	}
 
 	if n.Value != nil {
 		ctx.WritePlain(":=")

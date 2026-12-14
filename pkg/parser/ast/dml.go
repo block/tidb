@@ -2496,21 +2496,21 @@ func (n *InsertStmt) Restore(ctx *format.RestoreCtx) error {
 			if foldsRows(ctx, n.Lists) {
 				ctx.WritePlain("(...)")
 			} else {
-			for i, row := range n.Lists {
-				if i != 0 {
-					ctx.WritePlain(",")
-				}
-				ctx.WritePlain("(")
-				for j, v := range row {
-					if j != 0 {
+				for i, row := range n.Lists {
+					if i != 0 {
 						ctx.WritePlain(",")
 					}
-					if err := v.Restore(ctx); err != nil {
-						return errors.Annotatef(err, "An error occurred while restore InsertStmt.Lists[%d][%d]", i, j)
+					ctx.WritePlain("(")
+					for j, v := range row {
+						if j != 0 {
+							ctx.WritePlain(",")
+						}
+						if err := v.Restore(ctx); err != nil {
+							return errors.Annotatef(err, "An error occurred while restore InsertStmt.Lists[%d][%d]", i, j)
+						}
 					}
+					ctx.WritePlain(")")
 				}
-				ctx.WritePlain(")")
-			}
 			}
 		}
 	}

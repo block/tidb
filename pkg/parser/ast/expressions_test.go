@@ -386,8 +386,8 @@ func TestVariableExpr(t *testing.T) {
 		{"@@``", "@@``"},
 		{"@@var", "@@`var`"},
 		{"@@global.b='foo'", "@@GLOBAL.`b`=_UTF8MB4'foo'"},
-		{"@@session.'C'", "@@SESSION.`c`"},
-		{`@@local."aBc"`, "@@SESSION.`abc`"},
+		{"@@session.'C'", "@@SESSION.`C`"},
+		{`@@local."aBc"`, "@@SESSION.`aBc`"},
 	}
 	extractNodeFunc := func(node Node) Node {
 		return node.(*SelectStmt).Fields.Fields[0].Expr
