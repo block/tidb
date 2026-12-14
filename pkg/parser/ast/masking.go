@@ -16,6 +16,8 @@ package ast
 import (
 	"strings"
 
+	"github.com/pingcap/errors"
+
 	"github.com/pingcap/tidb/pkg/parser/format"
 	"github.com/pingcap/tidb/pkg/parser/opcode"
 )
@@ -68,4 +70,29 @@ func isCountStar(ctx *format.RestoreCtx, count *AggregateFuncExpr) bool {
 	}
 	one, ok := count.Args[0].(ValueExpr)
 	return ok && one.GetValue() == int64(1)
+}
+
+// restoreTableHints prints a statement's hint comment. When the parser could not read every hint in it, the
+// comment is printed as written instead, with its whitespace collapsed.
+func restoreTableHints(ctx *format.RestoreCtx, hints []*TableOptimizerHint) error {
+	if len(hints) == 0 || ctx.Flags.HasWithoutHintsFlag() {
+		return nil
+	}
+	for _, hint := range hints {
+		if hint.Unread != "" {
+			ctx.WritePlain("/*+ " + hint.Unread + " */ ")
+			return nil
+		}
+	}
+	ctx.WritePlain("/*+ ")
+	for i, hint := range hints {
+		if i != 0 {
+			ctx.WritePlain(" ")
+		}
+		if err := hint.Restore(ctx); err != nil {
+			return errors.Annotatef(err, "An error occurred while restore TableHints[%d]", i)
+		}
+	}
+	ctx.WritePlain("*/ ")
+	return nil
 }

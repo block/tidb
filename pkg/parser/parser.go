@@ -23416,6 +23416,12 @@ yynewstate:
 				yylex.AppendError(w)
 				parser.lastErrorAsWarn()
 			}
+			if len(warns) > 0 {
+				// Keep the comment, as MySQL may follow the hints that were not read.
+				if unread := unreadHints(yyS[yypt-0].ident, parser.lexer.GetSQLMode()); unread != "" {
+					hints = append(hints, &ast.TableOptimizerHint{Unread: unread})
+				}
+			}
 			parser.yyVAL.item = hints
 		}
 	case 2148:

@@ -14,6 +14,8 @@
 package parser
 
 import (
+	"strings"
+
 	"github.com/pingcap/tidb/pkg/parser/mysql"
 )
 
@@ -95,4 +97,22 @@ func textOf(tok int, symbol yySymType, text string) string {
 		return "@" + symbol.ident
 	}
 	return symbol.ident
+}
+
+// unreadHints returns the hints of a hint comment with one space wherever whitespace separates their tokens,
+// so that spacing does not tell hints apart, or as written when they cannot be read as tokens.
+func unreadHints(comment string, mode mysql.SQLMode) string {
+	hints := strings.TrimSuffix(strings.TrimPrefix(comment, "/*+"), "*/")
+	tokens, err := Tokenize(hints, mode)
+	if err != nil {
+		return strings.TrimSpace(hints)
+	}
+	var spaced strings.Builder
+	for i, token := range tokens {
+		if i > 0 && token.Offset > tokens[i-1].End {
+			spaced.WriteByte(' ')
+		}
+		spaced.WriteString(hints[token.Offset:token.End])
+	}
+	return spaced.String()
 }

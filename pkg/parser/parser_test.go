@@ -401,7 +401,7 @@ func TestSpecialComments(t *testing.T) {
 	require.NoError(t, err)
 	sel, ok := st.(*ast.SelectStmt)
 	require.True(t, ok)
-	require.Len(t, sel.TableHints, 0)
+	require.Equal(t, []*ast.TableOptimizerHint{{Unread: "😅"}}, sel.TableHints)
 }
 
 type testCase struct {
@@ -4751,9 +4751,10 @@ func TestHintError(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, warns, 1)
 	require.Equal(t, `[parser:8061]Optimizer hint tidb_unknown is not supported by TiDB and is ignored`, warns[0].Error())
-	require.Len(t, stmt[0].(*ast.SelectStmt).TableHints, 0)
+	require.Equal(t, []*ast.TableOptimizerHint{{Unread: "tidb_unknown(T1,t2)"}}, stmt[0].(*ast.SelectStmt).TableHints)
 	stmt, warns, err = p.Parse("select /*+ TIDB_INLJ(t1, T2) tidb_unknown(T1,t2, 1) */ c1, c2 from t1, t2 where t1.c1 = t2.c1", "", "")
-	require.Len(t, stmt[0].(*ast.SelectStmt).TableHints, 1)
+	require.Len(t, stmt[0].(*ast.SelectStmt).TableHints, 2)
+	require.Equal(t, "TIDB_INLJ(t1, T2) tidb_unknown(T1,t2, 1)", stmt[0].(*ast.SelectStmt).TableHints[1].Unread)
 	require.NoError(t, err)
 	require.Len(t, warns, 1)
 	require.Equal(t, `[parser:8061]Optimizer hint tidb_unknown is not supported by TiDB and is ignored`, warns[0].Error())
@@ -5370,7 +5371,7 @@ func TestOptimizerHints(t *testing.T) {
 	require.NoError(t, err)
 	selectStmt = stmt[0].(*ast.SelectStmt)
 	hints = selectStmt.TableHints
-	require.Len(t, hints, 0)
+	require.Equal(t, []*ast.TableOptimizerHint{{Unread: "WRITE_SLOW_LOG(), write_slow_log()"}}, hints)
 
 	stmt, _, err = p.Parse("select /*+ WRITE_SLOW_LOG, write_slow_log*/ c1, c2 from t1, t2 where t1.c1 = t2.c1", "", "")
 	require.NoError(t, err)

@@ -1378,17 +1378,8 @@ func (n *SelectStmt) Restore(ctx *format.RestoreCtx) error {
 			ctx.WriteKeyWord("SQL_CALC_FOUND_ROWS ")
 		}
 
-		if len(n.TableHints) != 0 && !ctx.Flags.HasWithoutHintsFlag() {
-			ctx.WritePlain("/*+ ")
-			for i, tableHint := range n.TableHints {
-				if i != 0 {
-					ctx.WritePlain(" ")
-				}
-				if err := tableHint.Restore(ctx); err != nil {
-					return errors.Annotatef(err, "An error occurred while restore SelectStmt.TableHints[%d]", i)
-				}
-			}
-			ctx.WritePlain("*/ ")
+		if err := restoreTableHints(ctx, n.TableHints); err != nil {
+			return err
 		}
 
 		if n.Distinct {
@@ -2435,17 +2426,8 @@ func (n *InsertStmt) Restore(ctx *format.RestoreCtx) error {
 		ctx.WriteKeyWord("INSERT ")
 	}
 
-	if len(n.TableHints) != 0 && !ctx.Flags.HasWithoutHintsFlag() {
-		ctx.WritePlain("/*+ ")
-		for i, tableHint := range n.TableHints {
-			if i != 0 {
-				ctx.WritePlain(" ")
-			}
-			if err := tableHint.Restore(ctx); err != nil {
-				return errors.Annotatef(err, "An error occurred while restore InsertStmt.TableHints[%d]", i)
-			}
-		}
-		ctx.WritePlain("*/ ")
+	if err := restoreTableHints(ctx, n.TableHints); err != nil {
+		return err
 	}
 
 	if err := n.Priority.Restore(ctx); err != nil {
@@ -2705,17 +2687,8 @@ func (n *DeleteStmt) Restore(ctx *format.RestoreCtx) error {
 
 	ctx.WriteKeyWord("DELETE ")
 
-	if len(n.TableHints) != 0 && !ctx.Flags.HasWithoutHintsFlag() {
-		ctx.WritePlain("/*+ ")
-		for i, tableHint := range n.TableHints {
-			if i != 0 {
-				ctx.WritePlain(" ")
-			}
-			if err := tableHint.Restore(ctx); err != nil {
-				return errors.Annotatef(err, "An error occurred while restore UpdateStmt.TableHints[%d]", i)
-			}
-		}
-		ctx.WritePlain("*/ ")
+	if err := restoreTableHints(ctx, n.TableHints); err != nil {
+		return err
 	}
 
 	if err := n.Priority.Restore(ctx); err != nil {
@@ -2972,17 +2945,8 @@ func (n *UpdateStmt) Restore(ctx *format.RestoreCtx) error {
 
 	ctx.WriteKeyWord("UPDATE ")
 
-	if len(n.TableHints) != 0 && !ctx.Flags.HasWithoutHintsFlag() {
-		ctx.WritePlain("/*+ ")
-		for i, tableHint := range n.TableHints {
-			if i != 0 {
-				ctx.WritePlain(" ")
-			}
-			if err := tableHint.Restore(ctx); err != nil {
-				return errors.Annotatef(err, "An error occurred while restore UpdateStmt.TableHints[%d]", i)
-			}
-		}
-		ctx.WritePlain("*/ ")
+	if err := restoreTableHints(ctx, n.TableHints); err != nil {
+		return err
 	}
 
 	if err := n.Priority.Restore(ctx); err != nil {

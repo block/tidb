@@ -4473,6 +4473,9 @@ type TableOptimizerHint struct {
 	QBName  CIStr
 	Tables  []HintTable
 	Indexes []CIStr
+	// Unread is the text, with its whitespace collapsed, of a hint comment that the parser could not read in
+	// full. Restoring a statement prints it in place of the comment's other hints, so no hint is lost.
+	Unread string
 }
 
 // HintTimeRange is the payload of `TIME_RANGE` hint
@@ -4592,6 +4595,10 @@ func (lt *LeadingList) RestoreWithQB(ctx *format.RestoreCtx, qbName CIStr, needP
 
 // Restore implements Node interface.
 func (n *TableOptimizerHint) Restore(ctx *format.RestoreCtx) error {
+	if n.Unread != "" {
+		ctx.WritePlain(n.Unread)
+		return nil
+	}
 	ctx.WriteKeyWord(n.HintName.String())
 	ctx.WritePlain("(")
 	if n.HintName.L != "leading" && n.QBName.L != "" {
