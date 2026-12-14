@@ -248,7 +248,8 @@ const (
 	// SQL restore keeps user-written parentheses for stable round-tripping.
 	RestoreSkipRedundantParentheses
 
-	// RestoreValuesAsMarkers prints each literal value, signed or not, as "?".
+	// RestoreValuesAsMarkers prints each literal value, signed or not, as "?": quoted strings, and numbers
+	// that identify runtime state such as a connection or a job. Names and schema numbers print as written.
 	RestoreValuesAsMarkers
 	// RestoreFoldValueLists prints an IN list or VALUES rows that hold only values as "(...)". It needs RestoreValuesAsMarkers.
 	RestoreFoldValueLists
@@ -458,6 +459,10 @@ func (ctx *RestoreCtx) WriteKeyWordWithSpecialComments(featureID string, keyWord
 // WriteString writes the string into writer
 // `str` may be wrapped in quotes and escaped according to RestoreFlags.
 func (ctx *RestoreCtx) WriteString(str string) {
+	if ctx.Flags.HasValuesAsMarkersFlag() {
+		ctx.In.WriteString("?")
+		return
+	}
 	if ctx.Flags.HasStringEscapeBackslashFlag() {
 		str = strings.ReplaceAll(str, `\`, `\\`)
 	}
@@ -473,6 +478,16 @@ func (ctx *RestoreCtx) WriteString(str string) {
 	ctx.In.WriteString(quotes)
 	ctx.In.WriteString(str)
 	ctx.In.WriteString(quotes)
+}
+
+// WriteValuef writes a number that a statement holds as a value, such as a connection ID, or "?" when
+// RestoreValuesAsMarkers is set.
+func (ctx *RestoreCtx) WriteValuef(format string, a ...any) {
+	if ctx.Flags.HasValuesAsMarkersFlag() {
+		ctx.In.WriteString("?")
+		return
+	}
+	ctx.WritePlainf(format, a...)
 }
 
 // WriteName writes the name into writer

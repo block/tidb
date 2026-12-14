@@ -3488,7 +3488,7 @@ func (n *ShowStmt) Restore(ctx *format.RestoreCtx) error {
 		}
 		if n.ShowProfileArgs != nil {
 			ctx.WriteKeyWord(" FOR QUERY ")
-			ctx.WritePlainf("%d", *n.ShowProfileArgs)
+			ctx.WriteValuef("%d", *n.ShowProfileArgs)
 		}
 		if n.ShowProfileLimit != nil {
 			ctx.WritePlain(" ")
@@ -3522,7 +3522,7 @@ func (n *ShowStmt) Restore(ctx *format.RestoreCtx) error {
 		}
 		if n.ImportJobID != nil {
 			ctx.WriteKeyWord("IMPORT JOB ")
-			ctx.WritePlainf("%d", *n.ImportJobID)
+			ctx.WriteValuef("%d", *n.ImportJobID)
 		} else {
 			ctx.WriteKeyWord("IMPORT JOBS")
 			restoreShowLikeOrWhereOpt()
@@ -3538,7 +3538,7 @@ func (n *ShowStmt) Restore(ctx *format.RestoreCtx) error {
 	case ShowDistributionJobs:
 		if n.DistributionJobID != nil {
 			ctx.WriteKeyWord("DISTRIBUTION JOB ")
-			ctx.WritePlainf("%d", *n.DistributionJobID)
+			ctx.WriteValuef("%d", *n.DistributionJobID)
 		} else {
 			ctx.WriteKeyWord("DISTRIBUTION JOBS")
 			restoreShowLikeOrWhereOpt()

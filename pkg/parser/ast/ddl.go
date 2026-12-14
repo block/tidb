@@ -6077,7 +6077,7 @@ func (n *RecoverTableStmt) Restore(ctx *format.RestoreCtx) error {
 		}
 	} else {
 		ctx.WriteKeyWord("BY JOB ")
-		ctx.WritePlainf("%d", n.JobID)
+		ctx.WriteValuef("%d", n.JobID)
 	}
 	return nil
 }
@@ -6136,7 +6136,7 @@ func (n *FlashBackToTimestampStmt) Restore(ctx *format.RestoreCtx) error {
 		}
 	} else {
 		ctx.WriteKeyWord(" TO TSO ")
-		ctx.WritePlainf("%d", n.FlashbackTSO)
+		ctx.WriteValuef("%d", n.FlashbackTSO)
 	}
 	return nil
 }

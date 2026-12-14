@@ -196,7 +196,7 @@ func (n *ExplainForStmt) Restore(ctx *format.RestoreCtx) error {
 	ctx.WritePlain(" ")
 	ctx.WriteKeyWord("FOR ")
 	ctx.WriteKeyWord("CONNECTION ")
-	ctx.WritePlain(strconv.FormatUint(n.ConnectionID, 10))
+	ctx.WriteValuef("%d", n.ConnectionID)
 	return nil
 }
 
@@ -1594,7 +1594,8 @@ func (n *KillStmt) Restore(ctx *format.RestoreCtx) error {
 			return errors.Trace(err)
 		}
 	} else {
-		ctx.WritePlainf(" %d", n.ConnectionID)
+		ctx.WritePlain(" ")
+		ctx.WriteValuef("%d", n.ConnectionID)
 	}
 	return nil
 }
@@ -3228,7 +3229,7 @@ func (n *AdminStmt) Restore(ctx *format.RestoreCtx) error {
 			if i != 0 {
 				ctx.WritePlain(", ")
 			}
-			ctx.WritePlainf("%d", v)
+			ctx.WriteValuef("%d", v)
 		}
 	}
 
@@ -3375,7 +3376,7 @@ func (n *AdminStmt) Restore(ctx *format.RestoreCtx) error {
 		ctx.WriteKeyWord("UNSET BDR ROLE")
 	case AdminAlterDDLJob:
 		ctx.WriteKeyWord("ALTER DDL JOBS ")
-		ctx.WritePlainf("%d", n.JobNumber)
+		ctx.WriteValuef("%d", n.JobNumber)
 		for i, option := range n.AlterJobOptions {
 			if i != 0 {
 				ctx.WritePlain(",")
@@ -4474,7 +4475,7 @@ func (n *ImportIntoActionStmt) Restore(ctx *format.RestoreCtx) error {
 		return errors.Errorf("invalid IMPORT INTO action type: %s", n.Tp)
 	}
 	ctx.WriteKeyWord("CANCEL IMPORT JOB ")
-	ctx.WritePlainf("%d", n.JobID)
+	ctx.WriteValuef("%d", n.JobID)
 	return nil
 }
 
@@ -4491,7 +4492,7 @@ func (n *CancelDistributionJobStmt) Accept(v Visitor) (Node, bool) {
 
 func (n *CancelDistributionJobStmt) Restore(ctx *format.RestoreCtx) error {
 	ctx.WriteKeyWord("CANCEL DISTRIBUTION JOB ")
-	ctx.WritePlainf("%d", n.JobID)
+	ctx.WriteValuef("%d", n.JobID)
 	return nil
 }
 
@@ -4676,6 +4677,10 @@ func (n *TableOptimizerHint) Restore(ctx *format.RestoreCtx) error {
 		ctx.WritePlain(n.Unread)
 		return nil
 	}
+	// Hint arguments are optimizer settings, not values, so they print as written.
+	flags := ctx.Flags
+	ctx.Flags &^= format.RestoreValuesAsMarkers
+	defer func() { ctx.Flags = flags }()
 	ctx.WriteKeyWord(n.HintName.String())
 	ctx.WritePlain("(")
 	if n.HintName.L != "leading" && n.QBName.L != "" {
