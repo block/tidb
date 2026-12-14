@@ -140,6 +140,7 @@ func yyhintSetOffset(_ *yyhintSymType, _ int) {
 
 type stmtTexter interface {
 	stmtText() string
+	stmtTextStart() int
 }
 
 // New returns a Parser object with default SQL mode.

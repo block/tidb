@@ -25399,6 +25399,7 @@ yynewstate:
 				s := yyS[yypt-0].statement
 				if lexer, ok := yylex.(stmtTexter); ok {
 					parser.setNodeText(s, lexer.stmtText())
+					s.SetOriginTextPosition(lexer.stmtTextStart())
 				}
 				parser.result = append(parser.result, s)
 			}
@@ -25409,6 +25410,7 @@ yynewstate:
 				s := yyS[yypt-0].statement
 				if lexer, ok := yylex.(stmtTexter); ok {
 					parser.setNodeText(s, lexer.stmtText())
+					s.SetOriginTextPosition(lexer.stmtTextStart())
 				}
 				parser.result = append(parser.result, s)
 			}

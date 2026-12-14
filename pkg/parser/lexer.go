@@ -50,6 +50,8 @@ type Scanner struct {
 	errs         []error
 	warns        []error
 	stmtStartPos int
+	// textStart is where the text that stmtText last returned starts.
+	textStart int
 
 	// inBangComment is true if we are inside a `/*! ... */` block.
 	// It is used to ignore a stray `*/` when scanning.
@@ -123,6 +125,7 @@ func (s *Scanner) stmtText() string {
 		s.stmtStartPos++
 	}
 
+	s.textStart = s.stmtStartPos
 	text := s.r.s[s.stmtStartPos:endPos]
 
 	s.stmtStartPos = endPos
@@ -1169,4 +1172,9 @@ func (r *reader) skipRune(enc charset.Encoding) bool {
 	c := enc.MbLen(r.s[r.p.Offset:])
 	r.incN(c)
 	return c > 0
+}
+
+// stmtTextStart returns where the text that stmtText last returned starts in the SQL.
+func (s *Scanner) stmtTextStart() int {
+	return s.textStart
 }

@@ -14313,6 +14313,7 @@ StatementList:
 			s := $1
 			if lexer, ok := yylex.(stmtTexter); ok {
 				parser.setNodeText(s, lexer.stmtText())
+				s.SetOriginTextPosition(lexer.stmtTextStart())
 			}
 			parser.result = append(parser.result, s)
 		}
@@ -14323,6 +14324,7 @@ StatementList:
 			s := $3
 			if lexer, ok := yylex.(stmtTexter); ok {
 				parser.setNodeText(s, lexer.stmtText())
+				s.SetOriginTextPosition(lexer.stmtTextStart())
 			}
 			parser.result = append(parser.result, s)
 		}
